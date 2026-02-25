@@ -1,0 +1,10 @@
+name: example-project
+description: A CLI tool that monitors system resources and sends alerts via email
+language: python
+visibility: public
+features:
+  - CPU, memory, and disk monitoring
+  - Configurable alert thresholds
+  - Email notifications via SMTP
+  - JSON config file support
+  - Systemd service file for background running
