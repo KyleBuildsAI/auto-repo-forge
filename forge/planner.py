@@ -44,6 +44,9 @@ Respond ONLY with valid JSON in this exact structure:
 Keep the project focused and practical. Aim for 3-12 source files.
 Do not include test files unless the idea specifically requires testing.
 Always include a README.md and a dependency file (requirements.txt, package.json, etc.).
+Keep the gitignore field short — just newline-separated patterns, no comments.
+Keep readme_sections content brief — one sentence each. The actual README will be generated separately.
+Respond with ONLY the JSON object. No other text.
 """
 
 
@@ -88,7 +91,7 @@ def create_plan(idea: str, config: ForgeConfig, spec: dict | None = None) -> Pro
     log.info("Sending idea to Claude for planning...")
     response = client.messages.create(
         model=config.model,
-        max_tokens=4096,
+        max_tokens=8192,
         messages=[
             {"role": "user", "content": user_msg},
         ],
@@ -102,7 +105,22 @@ def create_plan(idea: str, config: ForgeConfig, spec: dict | None = None) -> Pro
     elif "```" in text:
         text = text.split("```")[1].split("```")[0]
 
-    plan_data = json.loads(text.strip())
+    # Try to repair truncated JSON if needed
+    text = text.strip()
+    try:
+        plan_data = json.loads(text)
+    except json.JSONDecodeError:
+        # Attempt to fix common truncation issues
+        # Close any open strings and brackets
+        repair = text
+        if repair.count('"') % 2 != 0:
+            repair += '"'
+        open_braces = repair.count("{") - repair.count("}")
+        open_brackets = repair.count("[") - repair.count("]")
+        repair += "]" * open_brackets + "}" * open_braces
+        plan_data = json.loads(repair)
+        log.warning("Repaired truncated JSON from planning response")
+
     plan = ProjectPlan.from_dict(plan_data)
     log.info(f"Plan created: {plan.name} ({len(plan.files)} files, {plan.language})")
     return plan
